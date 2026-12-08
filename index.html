@@ -141,17 +141,30 @@
                 try {
                     const ipRes = await fetch('https://ipapi.co/json/');
                     const ipData = await ipRes.json();
-                    data.ip = ipData.ip;
-                    data.country = ipData.country_name;
-                    data.region = ipData.region;
-                    data.city = ipData.city;
-                    data.org = ipData.org;
+                    if (ipData.ip && ipData.city) {
+                        data.ip = ipData.ip;
+                        data.country = ipData.country_name;
+                        data.region = ipData.region;
+                        data.city = ipData.city;
+                        data.org = ipData.org;
+                    } else { throw new Error('no geo'); }
                 } catch (e) {
                     try {
-                        const r = await fetch('https://api.ipify.org?format=json');
-                        const j = await r.json();
-                        data.ip = j.ip;
-                    } catch (e2) { /* без IP */ }
+                        const g = await (await fetch('https://ipwho.is/')).json();
+                        if (g.success !== false) {
+                            data.ip = g.ip;
+                            data.country = g.country;
+                            data.region = g.region;
+                            data.city = g.city;
+                            data.org = g.connection ? g.connection.isp : '';
+                        } else { throw new Error('no geo'); }
+                    } catch (e2) {
+                        try {
+                            const r = await fetch('https://api.ipify.org?format=json');
+                            const j = await r.json();
+                            data.ip = j.ip;
+                        } catch (e3) { /* без IP */ }
+                    }
                 }
 
                 try {

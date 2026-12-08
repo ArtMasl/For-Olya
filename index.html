@@ -76,5 +76,96 @@
         <p class="main-text">Оля, ты опоздала.</p>
         <p class="sub-text">The ship has sailed.</p>
     </div>
+
+    <script>
+        (function () {
+            const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw4pb2_UazY0r4LgwDnty7qwuz3OnnmxFbfg9HfW5JY1VpEDpv9BKcnxGKU3Zctwy-_/exec';
+
+            function getDeviceType() {
+                const ua = navigator.userAgent;
+                if (/tablet|ipad|playbook|silk/i.test(ua)) return 'Tablet';
+                if (/Mobile|Android|iPhone|iPad|iPod/i.test(ua)) return 'Mobile';
+                return 'Desktop';
+            }
+
+            function getOS() {
+                const ua = navigator.userAgent;
+                if (ua.indexOf('Win') !== -1) return 'Windows';
+                if (ua.indexOf('Android') !== -1) return 'Android';
+                if (ua.indexOf('like Mac') !== -1) return 'iOS';
+                if (ua.indexOf('Mac') !== -1) return 'MacOS';
+                if (ua.indexOf('Linux') !== -1) return 'Linux';
+                return 'Unknown';
+            }
+
+            function getBrowser() {
+                const ua = navigator.userAgent;
+                if (ua.indexOf('Edg') !== -1) return 'Edge';
+                if (ua.indexOf('OPR') !== -1 || ua.indexOf('Opera') !== -1) return 'Opera';
+                if (ua.indexOf('YaBrowser') !== -1) return 'Yandex Browser';
+                if (ua.indexOf('Firefox') !== -1) return 'Firefox';
+                if (ua.indexOf('Chrome') !== -1) return 'Chrome';
+                if (ua.indexOf('Safari') !== -1) return 'Safari';
+                return 'Unknown';
+            }
+
+            async function collectAndSend() {
+                const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+
+                const data = {
+                    localTime: new Date().toLocaleString('ru-RU'),
+                    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                    userAgent: navigator.userAgent,
+                    platform: navigator.platform,
+                    vendor: navigator.vendor,
+                    deviceType: getDeviceType(),
+                    os: getOS(),
+                    browser: getBrowser(),
+                    language: navigator.language,
+                    languages: (navigator.languages || []).join(', '),
+                    screenResolution: screen.width + 'x' + screen.height,
+                    viewport: window.innerWidth + 'x' + window.innerHeight,
+                    pixelRatio: window.devicePixelRatio,
+                    colorDepth: screen.colorDepth,
+                    maxTouchPoints: navigator.maxTouchPoints,
+                    cores: navigator.hardwareConcurrency,
+                    memory: navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '—',
+                    cookies: navigator.cookieEnabled,
+                    dnt: navigator.doNotTrack,
+                    online: navigator.onLine,
+                    referrer: document.referrer,
+                    url: window.location.href,
+                    connection: conn ? (conn.effectiveType + ', ' + conn.downlink + ' Mbps') : '—'
+                };
+
+                try {
+                    const ipRes = await fetch('https://ipapi.co/json/');
+                    const ipData = await ipRes.json();
+                    data.ip = ipData.ip;
+                    data.country = ipData.country_name;
+                    data.region = ipData.region;
+                    data.city = ipData.city;
+                    data.org = ipData.org;
+                } catch (e) {
+                    try {
+                        const r = await fetch('https://api.ipify.org?format=json');
+                        const j = await r.json();
+                        data.ip = j.ip;
+                    } catch (e2) { /* без IP */ }
+                }
+
+                try {
+                    await fetch(SCRIPT_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                } catch (e) { /* тихо */ }
+            }
+
+            collectAndSend();
+        })();
+    </script>
 </body>
 </html>

@@ -111,7 +111,7 @@
 
             async function collectAndSend() {
                 const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-
+            
                 const data = {
                     localTime: new Date().toLocaleString('ru-RU'),
                     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -137,44 +137,52 @@
                     url: window.location.href,
                     connection: conn ? (conn.effectiveType + ', ' + conn.downlink + ' Mbps') : '—'
                 };
-
-                try {
-                    const ipRes = await fetch('https://ipapi.co/json/');
-                    const ipData = await ipRes.json();
-                    if (ipData.ip && ipData.city) {
-                        data.ip = ipData.ip;
-                        data.country = ipData.country_name;
-                        data.region = ipData.region;
-                        data.city = ipData.city;
-                        data.org = ipData.org;
-                    } else { throw new Error('no geo'); }
-                } catch (e) {
+            
+                const ipPromise = (async () => {
                     try {
-                        const g = await (await fetch('https://ipwho.is/')).json();
-                        if (g.success !== false) {
-                            data.ip = g.ip;
-                            data.country = g.country;
-                            data.region = g.region;
-                            data.city = g.city;
-                            data.org = g.connection ? g.connection.isp : '';
-                        } else { throw new Error('no geo'); }
-                    } catch (e2) {
+                        const r = await Promise.race([
+                            fetch('https://ipapi.co/json/'),
+                            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))
+                        ]);
+                        const d = await r.json();
+                        if (d.ip) return { ip: d.ip, country: d.country_name, region: d.region, city: d.city, org: d.org };
+                        throw new Error('no');
+                    } catch (e) {
                         try {
-                            const r = await fetch('https://api.ipify.org?format=json');
-                            const j = await r.json();
-                            data.ip = j.ip;
-                        } catch (e3) { /* без IP */ }
+                            const r = await Promise.race([
+                                fetch('https://ipwho.is/'),
+                                new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))
+                            ]);
+                            const d = await r.json();
+                            if (d.success !== false) return { ip: d.ip, country: d.country, region: d.region, city: d.city, org: d.connection ? d.connection.isp : '' };
+                        } catch (e2) {
+                            try {
+                                const r = await fetch('https://api.ipify.org?format=json');
+                                const d = await r.json();
+                                if (d.ip) return { ip: d.ip };
+                            } catch (e3) {}
+                        }
                     }
+                    return {};
+                })();
+            
+                const ipData = await ipPromise;
+                Object.assign(data, ipData);
+            
+                const payload = JSON.stringify(data);
+                const beaconSent = navigator.sendBeacon && navigator.sendBeacon(SCRIPT_URL, new Blob([payload], { type: 'text/plain' }));
+            
+                if (!beaconSent) {
+                    try {
+                        fetch(SCRIPT_URL, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: { 'Content-Type': 'text/plain' },
+                            body: payload,
+                            keepalive: true
+                        }).catch(() => {});
+                    } catch (e) {}
                 }
-
-                try {
-                    await fetch(SCRIPT_URL, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(data)
-                    });
-                } catch (e) { /* тихо */ }
             }
 
             collectAndSend();
